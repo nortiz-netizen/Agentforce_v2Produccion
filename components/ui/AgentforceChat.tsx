@@ -3,26 +3,20 @@
 import { useEffect } from 'react'
 
 // =======================
-//   FIX DE TYPESCRIPT
+//  TIPADO GLOBAL
 // =======================
 declare global {
   interface Window {
-    __SARKANY_ESW_LOADED__?: boolean
     embeddedservice_bootstrap?: {
       settings?: {
         language?: string
-        hideChatButtonOnLoad?: boolean
-        chatButtonPosition?: string
       }
       init?: (
         orgId: string,
         depName: string,
-        url: string,
+        siteUrl: string,
         options: { scrt2URL: string }
       ) => void
-      utilAPI?: {
-        launchChat?: () => void
-      }
     }
   }
 }
@@ -31,30 +25,21 @@ export default function AgentforceChat() {
   useEffect(() => {
     if (typeof window === 'undefined') return
 
-    // Evitar cargas duplicadas
-    if (window.__SARKANY_ESW_LOADED__) return
-    window.__SARKANY_ESW_LOADED__ = true
+    // 🔒 evitar cargar el script dos veces
+    if (document.getElementById('esw-bootstrap')) return
 
-    const bootstrapScript = document.createElement('script')
-    bootstrapScript.src =
-      'https://sarkany.my.site.com/ESWAgentforceSarkany1768332702039/assets/js/bootstrap.min.js'
-    bootstrapScript.type = 'text/javascript'
-
-    bootstrapScript.onload = () => {
+    // función EXACTA del snippet
+    const initEmbeddedMessaging = () => {
       try {
         const esw = window.embeddedservice_bootstrap
         if (!esw) {
-          console.error('No se encontró embeddedservice_bootstrap')
+          console.error('embeddedservice_bootstrap no disponible')
           return
         }
 
-        // Configuración
         esw.settings = esw.settings || {}
         esw.settings.language = 'es_MX'
-        esw.settings.hideChatButtonOnLoad = true
-        esw.settings.chatButtonPosition = '25px,-9999px' // esconder launcher original
 
-        // Inicializar (NUEVA REST)
         esw.init?.(
           '00Da500001QRvxI',
           'Agentforce_Sarkany',
@@ -64,55 +49,20 @@ export default function AgentforceChat() {
           }
         )
       } catch (err) {
-        console.error('Error inicializando ESW:', err)
+        console.error('Error loading Embedded Messaging:', err)
       }
     }
 
-    document.body.appendChild(bootstrapScript)
+    // cargar bootstrap igual que el snippet
+    const script = document.createElement('script')
+    script.id = 'esw-bootstrap'
+    script.src =
+      'https://sarkany.my.site.com/ESWAgentforceSarkany1768332702039/assets/js/bootstrap.min.js'
+    script.type = 'text/javascript'
+    script.onload = initEmbeddedMessaging
+
+    document.body.appendChild(script)
   }, [])
 
-  // Sidebar donde se montará el chat
-  return (
-    <>
-      <div id="agentforce-sidebar"></div>
-
-      <style jsx global>{`
-        /* ==== SIDEBAR ==== */
-        #agentforce-sidebar {
-          position: fixed;
-          top: 0;
-          right: 0;
-          width: 380px;
-          height: 100vh;
-          background: #fff;
-          border-left: 1px solid #ddd;
-          z-index: 9999;
-          overflow: hidden;
-
-          transform: translateX(100%);
-          opacity: 0;
-          transition: all 0.45s ease;
-        }
-
-        /* Sidebar abierto */
-        body.esw-open #agentforce-sidebar {
-          transform: translateX(0%);
-          opacity: 1;
-        }
-
-        /* Ajustar iframe del chat */
-        #agentforce-sidebar iframe,
-        #agentforce-sidebar .embeddedMessagingFrame {
-          width: 100% !important;
-          height: 100% !important;
-          border: none !important;
-        }
-
-        /* Ocultar launcher original */
-        #embeddedMessagingLauncher {
-          display: none !important;
-        }
-      `}</style>
-    </>
-  )
+  return null
 }
