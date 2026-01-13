@@ -1,37 +1,61 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
+
+// =======================
+//   FIX DE TYPESCRIPT
+// =======================
+declare global {
+  interface Window {
+    __SARKANY_ESW_LOADED__?: boolean
+    embeddedservice_bootstrap?: {
+      settings?: {
+        language?: string
+        hideChatButtonOnLoad?: boolean
+        chatButtonPosition?: string
+      }
+      init?: (
+        orgId: string,
+        depName: string,
+        url: string,
+        options: { scrt2URL: string }
+      ) => void
+      utilAPI?: {
+        launchChat?: () => void
+      }
+    }
+  }
+}
 
 export default function AgentforceChat() {
-  const loadedRef = useRef(false)
-
   useEffect(() => {
-    // 1. Evitar que se ejecute en el servidor (SSR)
     if (typeof window === 'undefined') return
 
-    // 2. Evitar carga doble si el componente se remonta
-    if (loadedRef.current) return
-    loadedRef.current = true
+    // Evitar cargas duplicadas
+    if (window.__SARKANY_ESW_LOADED__) return
+    window.__SARKANY_ESW_LOADED__ = true
 
-    // 3. Crear y cargar el script de Salesforce
-    const script = document.createElement('script')
-    script.src = 'https://sarkany.my.site.com/ESWAgentforceSarkany1768332702039/assets/js/bootstrap.min.js'
-    script.type = 'text/javascript'
-    script.async = true
+    const bootstrapScript = document.createElement('script')
+    bootstrapScript.src =
+      'https://sarkany.my.site.com/ESWAgentforceSarkany1768332702039/assets/js/bootstrap.min.js'
+    bootstrapScript.type = 'text/javascript'
 
-    script.onload = () => {
+    bootstrapScript.onload = () => {
       try {
-        // Asegurarnos que el objeto existe
-        if (!window.embeddedservice_bootstrap) {
-          console.error('Error: embeddedservice_bootstrap no encontrado')
+        const esw = window.embeddedservice_bootstrap
+        if (!esw) {
+          console.error('No se encontró embeddedservice_bootstrap')
           return
         }
 
-        // 4. Configuración (Igual a tu snippet)
-        window.embeddedservice_bootstrap.settings.language = 'es_MX'
+        // Configuración
+        esw.settings = esw.settings || {}
+        esw.settings.language = 'es_MX'
+        esw.settings.hideChatButtonOnLoad = true
+        esw.settings.chatButtonPosition = '25px,-9999px' // esconder launcher original
 
-        // 5. Inicialización (Tus nuevas credenciales)
-        window.embeddedservice_bootstrap.init(
+        // Inicializar (NUEVA REST)
+        esw.init?.(
           '00Da500001QRvxI',
           'Agentforce_Sarkany',
           'https://sarkany.my.site.com/ESWAgentforceSarkany1768332702039',
@@ -40,32 +64,55 @@ export default function AgentforceChat() {
           }
         )
       } catch (err) {
-        console.error('Error loading Embedded Messaging: ', err)
+        console.error('Error inicializando ESW:', err)
       }
     }
 
-    document.body.appendChild(script)
+    document.body.appendChild(bootstrapScript)
   }, [])
 
-  // No renderizamos nada visual, Salesforce inyectará su propio botón flotante
-  return null
-}
+  // Sidebar donde se montará el chat
+  return (
+    <>
+      <div id="agentforce-sidebar"></div>
 
-// ==========================================
-// DEFINICIÓN DE TIPOS (Para evitar errores TS)
-// ==========================================
-declare global {
-  interface Window {
-    embeddedservice_bootstrap?: {
-      settings: {
-        language?: string
-      }
-      init: (
-        orgId: string,
-        depName: string,
-        url: string,
-        options: { scrt2URL: string }
-      ) => void
-    }
-  }
+      <style jsx global>{`
+        /* ==== SIDEBAR ==== */
+        #agentforce-sidebar {
+          position: fixed;
+          top: 0;
+          right: 0;
+          width: 380px;
+          height: 100vh;
+          background: #fff;
+          border-left: 1px solid #ddd;
+          z-index: 9999;
+          overflow: hidden;
+
+          transform: translateX(100%);
+          opacity: 0;
+          transition: all 0.45s ease;
+        }
+
+        /* Sidebar abierto */
+        body.esw-open #agentforce-sidebar {
+          transform: translateX(0%);
+          opacity: 1;
+        }
+
+        /* Ajustar iframe del chat */
+        #agentforce-sidebar iframe,
+        #agentforce-sidebar .embeddedMessagingFrame {
+          width: 100% !important;
+          height: 100% !important;
+          border: none !important;
+        }
+
+        /* Ocultar launcher original */
+        #embeddedMessagingLauncher {
+          display: none !important;
+        }
+      `}</style>
+    </>
+  )
 }
